@@ -1,0 +1,70 @@
+{
+  "name": "vuslat-gsm",
+  "productName": "Vuslat GSM",
+  "version": "1.0.0",
+  "description": "Vuslat GSM - Stok, Satış, Teknik Servis ve Cari Takip Programı",
+  "author": "Vuslat GSM",
+  "type": "module",
+  "private": true,
+  "main": "electron/main.js",
+  "scripts": {
+    "app": "electron .",
+    "server": "node server/index.js --open",
+    "dev": "node --watch server/index.js",
+    "icon": "electron build/make-icon.cjs",
+    "vendor": "node build/vendor-three.cjs",
+    "yayinla": "node scripts/yayinla.mjs",
+    "baslat": "node launcher/baslat.mjs",
+    "dist": "node build/vendor-three.cjs && electron-builder --win --x64"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "three": "^0.187.0"
+  },
+  "build": {
+    "appId": "com.vuslatgsm.app",
+    "productName": "Vuslat GSM",
+    "copyright": "Vuslat GSM",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**/*",
+      "server/**/*",
+      "public/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "executableName": "VuslatGSM"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Vuslat GSM",
+      "runAfterFinish": true,
+      "installerLanguages": [
+        "tr_TR"
+      ],
+      "language": "1055",
+      "artifactName": "VuslatGSM-Kurulum-${version}.exe"
+    }
+  }
+}
