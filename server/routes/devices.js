@@ -3,6 +3,7 @@ import { all, get, run, tx } from '../db.js';
 import {
   bad, notFound, need, str, num, r2, scrub, addCash, addLedger, method, resolveCustomer,
 } from '../util.js';
+import { nextLabelCode, normCode } from './labels.js';
 
 const SELECT = `
   SELECT d.*, sc.name seller_name, sc.phone seller_phone, sc.tc_no seller_tc,
@@ -22,8 +23,8 @@ route('GET', '/api/devices', ({ query, user }) => {
   if (query.q) {
     for (const t of String(query.q).trim().split(/\s+/).slice(0, 5)) {
       const l = `%${t}%`;
-      where.push('(d.brand LIKE ? OR d.model LIKE ? OR d.imei LIKE ? OR d.imei2 LIKE ? OR d.color LIKE ? OR sc.name LIKE ? OR bc.name LIKE ?)');
-      args.push(l, l, l, l, l, l, l);
+      where.push('(d.brand LIKE ? OR d.model LIKE ? OR d.imei LIKE ? OR d.imei2 LIKE ? OR d.color LIKE ? OR sc.name LIKE ? OR bc.name LIKE ? OR d.code = ?)');
+      args.push(l, l, l, l, l, l, l, normCode(t));
     }
   }
   return scrub(user, all(`${SELECT} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY d.id DESC LIMIT 1000`, ...args));
@@ -79,10 +80,10 @@ route('POST', '/api/devices', ({ body, user }) => tx(() => {
   }
   const id = run(
     `INSERT INTO devices(condition, brand, model, imei, imei2, color, storage, battery_health, grade, accessories,
-       buy_price, sell_price, source, supplier_id, seller_customer_id, notes, user_id)
-     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+       buy_price, sell_price, source, supplier_id, seller_customer_id, notes, user_id, code)
+     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     f.condition, f.brand, f.model, f.imei, f.imei2, f.color, f.storage, f.battery_health, f.grade, f.accessories,
-    buy_price, f.sell_price, source, supplier_id, seller_customer_id, f.notes, user.id
+    buy_price, f.sell_price, source, supplier_id, seller_customer_id, f.notes, user.id, nextLabelCode()
   ).id;
 
   const label = `${f.brand} ${f.model}${f.imei ? ' / ' + f.imei : ''}`;
@@ -99,7 +100,7 @@ route('POST', '/api/devices', ({ body, user }) => tx(() => {
       });
     }
   }
-  return { id };
+  return { id, code: get('SELECT code FROM devices WHERE id=?', id).code };
 }));
 
 route('PUT', '/api/devices/:id', ({ params, body }) => {

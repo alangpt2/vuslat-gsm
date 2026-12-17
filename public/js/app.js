@@ -1,6 +1,7 @@
 import { state, $, $$, esc, icon, GET, POST, toast, fail, formModal, modal, field, isAdmin, initials } from './lib.js';
 import { loadCategories } from './components.js';
 import * as fx from './fx/index.js';
+import { initScanner } from './scan.js';
 
 const ROUTES = [
   { re: /^\/$/, view: 'dashboard', title: 'Ana Sayfa' },
@@ -386,6 +387,7 @@ document.addEventListener('keydown', (e) => {
 
 // ---------- Açılış ----------
 setupTitlebar();
+initScanner();
 fx.initInteractions();
 fx.startBackdrop();
 if (fx.prefs.intro && !sessionStorage.getItem('vs_intro_played')) {

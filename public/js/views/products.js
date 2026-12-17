@@ -3,6 +3,7 @@ import {
   moneyInp, area, sel, parseNum, emptyRow, debounce, downloadCSV, STOCK_TYPE,
 } from '../lib.js';
 import { loadCategories } from '../components.js';
+import { labelDialog, productLabel } from '../labels.js';
 
 export default async function ({ el, actions, query }) {
   const admin = isAdmin();
@@ -33,12 +34,13 @@ export default async function ({ el, actions, query }) {
     rows = await GET('/api/products' + qs({ q: $('[data-q]', el).value.trim(), category: cat, low: low ? '1' : '' }));
     $('[data-rows]', el).innerHTML = rows.length ? rows.map((p) => `
       <tr class="click" data-id="${p.id}">
-        <td><div class="strong">${esc(p.name)}</div><div class="sub">${[p.brand, p.model, p.barcode && `Barkod: ${p.barcode}`].filter(Boolean).map(esc).join(' · ')}</div></td>
+        <td><div class="strong">${esc(p.name)}</div><div class="sub">${[p.code && `Kod: ${p.code}`, p.brand, p.model, p.barcode && `Barkod: ${p.barcode}`].filter(Boolean).map(esc).join(' · ')}</div></td>
         <td class="hide-m">${esc(p.category_name || '—')}</td>
         ${admin ? `<td class="num hide-m faint">${money(p.buy_price)}</td>` : ''}
         <td class="num strong">${p.sell_price ? money(p.sell_price) : '<span class="red">Fiyat yok</span>'}</td>
         <td class="num">${p.track_stock ? `<span class="badge ${p.stock <= 0 ? 'b-red' : p.stock <= p.min_stock ? 'b-amber' : 'b-green'} plain">${num(p.stock)}</span>` : '<span class="faint">Stoksuz</span>'}</td>
-        <td class="right nowrap">${admin && p.track_stock ? `<button class="btn ghost sm" data-adj="${p.id}" title="Stok düzelt / sayım">${icon('edit')}<span class="hide-m">Stok</span></button>` : ''}</td>
+        <td class="right nowrap"><button class="btn ghost sm" data-lbl="${p.id}" title="Barkod etiketi bas">${icon('tag')}<span class="hide-m">Etiket</span></button>
+          ${admin && p.track_stock ? `<button class="btn ghost sm" data-adj="${p.id}" title="Stok düzelt / sayım">${icon('edit')}<span class="hide-m">Stok</span></button>` : ''}</td>
       </tr>`).join('') : emptyRow(6, 'Ürün bulunamadı');
     if (admin) {
       const val = rows.reduce((s, p) => s + (p.track_stock && p.stock > 0 ? p.stock * p.buy_price : 0), 0);
@@ -55,10 +57,17 @@ export default async function ({ el, actions, query }) {
   $('[data-rows]', el).onclick = (e) => {
     const adj = e.target.closest('[data-adj]');
     if (adj) return adjustStock(rows.find((p) => p.id === +adj.dataset.adj), load);
+    const lbl = e.target.closest('[data-lbl]');
+    if (lbl) return printProductLabels(rows.find((p) => p.id === +lbl.dataset.lbl));
     const tr = e.target.closest('[data-id]');
     if (tr) showProduct(+tr.dataset.id, load);
   };
-  $('[data-new]')?.addEventListener('click', () => productForm(null, async () => { await loadCategories(state); fillCats(); load(); }));
+  $('[data-new]')?.addEventListener('click', () => productForm(null, async (id) => {
+    await loadCategories(state); fillCats(); load();
+    const p = await GET(`/api/products/${id}`);
+    labelDialog([{ item: productLabel(p), adet: p.track_stock && p.stock > 0 ? p.stock : 1 }],
+      { title: 'Etiket basılsın mı?', intro: `<b>${esc(p.name)}</b> kaydedildi. Ürüne <b class="mono">${esc(p.code)}</b> kodu verildi. Etiket basmak istemezsen Vazgeç'e bas.` });
+  }));
   $('[data-cats]')?.addEventListener('click', () => manageCategories(() => { fillCats(); load(); }));
   $('[data-csv]').onclick = () => downloadCSV('stok_listesi.csv', [
     { label: 'Ürün', key: 'name' }, { label: 'Kategori', key: 'category_name' }, { label: 'Marka', key: 'brand' },
@@ -67,6 +76,13 @@ export default async function ({ el, actions, query }) {
     { label: 'Stok', get: (p) => (p.track_stock ? p.stock : 'Stoksuz') }, { label: 'Kritik', key: 'min_stock' },
   ], rows);
   await load();
+  if (query.id) showProduct(+query.id, load);
+}
+
+/** Ürün etiketi: adet varsayılan olarak stoktaki miktar */
+export function printProductLabels(p) {
+  if (!p) return;
+  labelDialog([{ item: productLabel(p), adet: p.track_stock && p.stock > 0 ? Math.min(500, Math.ceil(p.stock)) : 1, sub: p.track_stock ? `stok ${num(p.stock)}` : '' }]);
 }
 
 export function productForm(p, onSaved, prefill = {}) {
@@ -78,7 +94,7 @@ export function productForm(p, onSaved, prefill = {}) {
     body: `<div class="form-grid">
       ${field('Ürün adı', inp('name', p.name, 'placeholder="Örn: iPhone 15 Pro Max Kırılmaz Cam" autocomplete="off"'), { req: true, full: true })}
       ${field('Kategori', sel('category_id', cats, p.category_id))}
-      ${field('Barkod', inp('barcode', p.barcode, 'placeholder="Varsa okutun" autocomplete="off"'))}
+      ${field('Fabrika barkodu', inp('barcode', p.barcode, 'placeholder="Kutuda varsa okutun" autocomplete="off"'), { hint: isNew ? 'Etiket kodu (UV…) kaydedince otomatik verilir' : `Etiket kodu: ${esc(p.code || '—')}` })}
       ${field('Marka', inp('brand', p.brand, 'autocomplete="off"'))}
       ${field('Uyumlu model', inp('model', p.model, 'placeholder="Örn: iPhone 15 / Galaxy S24" autocomplete="off"'))}
       ${field('Alış fiyatı (maliyet)', moneyInp('buy_price', p.buy_price || ''))}
@@ -141,7 +157,8 @@ async function showProduct(id, onChange) {
       </div>
       <dl class="kv mb"><dt>Kategori</dt><dd>${esc(p.category_name || '—')}</dd>
         ${p.brand ? `<dt>Marka</dt><dd>${esc(p.brand)}</dd>` : ''}${p.model ? `<dt>Uyumlu model</dt><dd>${esc(p.model)}</dd>` : ''}
-        ${p.barcode ? `<dt>Barkod</dt><dd class="mono">${esc(p.barcode)}</dd>` : ''}${p.notes ? `<dt>Not</dt><dd>${esc(p.notes)}</dd>` : ''}</dl>
+        ${p.code ? `<dt>Etiket kodu</dt><dd class="mono">${esc(p.code)}</dd>` : ''}
+        ${p.barcode ? `<dt>Fabrika barkodu</dt><dd class="mono">${esc(p.barcode)}</dd>` : ''}${p.notes ? `<dt>Not</dt><dd>${esc(p.notes)}</dd>` : ''}</dl>
       <h4 style="margin-bottom:8px">Stok hareketleri</h4>
       <div class="card"><div class="table-wrap" style="max-height:300px;overflow-y:auto"><table class="t">
         <thead><tr><th>Tarih</th><th>İşlem</th><th class="num">Miktar</th><th class="hide-m">Açıklama</th><th class="hide-m">Kullanıcı</th></tr></thead>
@@ -149,9 +166,10 @@ async function showProduct(id, onChange) {
           <td>${linkRef(mv)}</td><td class="num strong ${mv.qty > 0 ? 'green' : 'red'}">${mv.qty > 0 ? '+' : ''}${num(mv.qty)}</td>
           <td class="hide-m small">${esc(mv.note || '')}</td><td class="hide-m small faint">${esc(mv.user_name || '')}</td></tr>`).join('') : emptyRow(5, 'Hareket yok')}</tbody>
       </table></div></div>`,
-    footer: admin ? `<button class="btn primary" data-edit>${icon('edit')} Düzenle</button>` : '',
+    footer: `<button class="btn" data-lbl>${icon('tag')} Etiket Bas</button>${admin ? `<button class="btn primary" data-edit>${icon('edit')} Düzenle</button>` : ''}`,
   });
   $('[data-edit]', m.el)?.addEventListener('click', () => { m.close(); productForm(p, onChange); });
+  $('[data-lbl]', m.el).onclick = () => printProductLabels(p);
 }
 
 function linkRef(mv) {

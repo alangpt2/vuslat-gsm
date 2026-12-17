@@ -494,3 +494,21 @@ table.t { width: 100%; border-collapse: collapse; }
   .card { box-shadow: none; break-inside: avoid; background: #fff; color: #000; border-color: #ccc; backdrop-filter: none; }
   .stat .val, .sum-total { color: #000; -webkit-text-fill-color: #000; }
 }
+
+/* ---------- Barkod etiketi & okutma kartı ---------- */
+.lbl-list { display: flex; flex-direction: column; gap: 10px; max-height: 56vh; overflow-y: auto; }
+.lbl-row { display: flex; align-items: center; gap: 14px; padding: 10px; border: 1px solid var(--border-strong); border-radius: 12px; background: rgba(255,255,255,.02); }
+.lbl-prev { width: 150px; height: auto; border-radius: 6px; background: #fff; image-rendering: pixelated; flex: none; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+.lbl-row:only-child { flex-direction: column; align-items: stretch; text-align: center; }
+.lbl-row:only-child .lbl-prev { width: min(100%, 340px); align-self: center; }
+.lbl-qty { width: 92px; margin: 0; flex: none; }
+.lbl-row:only-child .lbl-qty { width: 140px; align-self: center; }
+.lbl-preview { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 16px; padding: 18px; border: 1px dashed var(--border-strong); border-radius: 12px; }
+.lbl-preview canvas { width: min(100%, 360px); background: #fff; border-radius: 8px; image-rendering: pixelated; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+.scan-card { display: flex; flex-direction: column; gap: 14px; }
+.scan-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.scan-price { font-size: 30px; font-weight: 800; letter-spacing: -.01em; }
+.scan-stock { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.1; }
+.scan-stock b { font-size: 26px; font-weight: 800; }
+.scan-stock span { font-size: 12px; color: var(--text-2, #9a9a9a); }
+.scan-stock.green b { color: var(--green); } .scan-stock.red b { color: var(--red); } .scan-stock.amber b { color: var(--amber); }

@@ -4,6 +4,7 @@ import {
 } from '../lib.js';
 import { customerPicker } from '../components.js';
 import { BRANDS } from './repair-form.js';
+import { labelDialog, deviceLabel } from '../labels.js';
 
 export default async function ({ el, actions, query }) {
   const admin = isAdmin();
@@ -26,7 +27,7 @@ export default async function ({ el, actions, query }) {
     rows = await GET('/api/devices' + qs({ status, condition: $('[data-cond]', el).value, q: $('[data-q]', el).value.trim() }));
     $('[data-rows]', el).innerHTML = rows.length ? rows.map((d) => `
       <tr class="click ${d.status === 'sold' ? 'dim' : ''}" data-id="${d.id}">
-        <td><div class="strong">${esc(d.brand)} ${esc(d.model)}</div><div class="sub">${[d.storage, d.color, d.grade, d.battery_health && 'Pil %' + d.battery_health].filter(Boolean).map(esc).join(' · ')}</div></td>
+        <td><div class="strong">${esc(d.brand)} ${esc(d.model)}</div><div class="sub">${[d.code, d.storage, d.color, d.grade, d.battery_health && 'Pil %' + d.battery_health].filter(Boolean).map(esc).join(' · ')}</div></td>
         <td class="mono small">${esc(d.imei || '—')}</td>
         <td class="hide-m"><span class="badge ${d.condition === 'new' ? 'b-blue' : 'b-purple'} plain">${d.condition === 'new' ? 'Sıfır' : '2. El'}</span>
           ${d.status === 'sold' ? '<span class="badge b-gray plain">Satıldı</span>' : ''}</td>
@@ -115,13 +116,15 @@ function buyDevice(onDone) {
       const seller = picker.value();
       if (used && !seller) throw new Error('Cihazı satan kişinin bilgilerini girin');
       if (d.imei && !/^\d{15}$/.test(d.imei.replace(/\s/g, '')) && !confirm('IMEI 15 haneli görünmüyor. Yine de kaydedilsin mi?')) return false;
-      await POST('/api/devices', {
+      const r = await POST('/api/devices', {
         ...d, source: used ? 'customer' : 'supplier',
         seller_customer_id: used ? seller.customer_id : undefined,
         seller: used ? (seller.customer_id ? { tc_no: seller.customer?.tc_no } : seller.customer) : undefined,
         buy_price: parseNum(d.buy_price), sell_price: parseNum(d.sell_price),
       });
       toast('Cihaz stoğa eklendi'); onDone();
+      labelDialog([{ item: deviceLabel({ ...d, sell_price: parseNum(d.sell_price), code: r.code }), adet: 1 }],
+        { title: 'Etiket basılsın mı?', intro: `Cihaza <b class="mono">${esc(r.code)}</b> kodu verildi. Kutusuna yapıştırmak için etiket bas, istemezsen Vazgeç'e bas.` });
     },
   });
 }
@@ -136,6 +139,7 @@ async function showDevice(id, onChange) {
         <span class="badge ${d.status === 'sold' ? 'b-gray' : 'b-green'}">${d.status === 'sold' ? 'Satıldı' : 'Stokta'}</span></div>
       <div class="grid g2">
         <dl class="kv">
+          ${d.code ? `<dt>Etiket kodu</dt><dd class="mono">${esc(d.code)}</dd>` : ''}
           <dt>IMEI 1</dt><dd class="mono">${esc(d.imei || '—')}</dd>
           ${d.imei2 ? `<dt>IMEI 2</dt><dd class="mono">${esc(d.imei2)}</dd>` : ''}
           <dt>Renk</dt><dd>${esc(d.color || '—')}</dd>
@@ -155,8 +159,14 @@ async function showDevice(id, onChange) {
         </dl>
       </div>`,
     footer: `${admin && d.status === 'stock' ? `<button class="btn danger" data-del>${icon('trash')} Alımı Geri Al</button><div class="spacer"></div>` : ''}
+      ${d.status === 'stock' && d.code ? `<button class="btn" data-lbl>${icon('tag')} Etiket Bas</button>` : ''}
       ${admin ? `<button class="btn" data-edit>${icon('edit')} Düzenle</button>` : ''}
-      ${d.status === 'stock' ? `<a class="btn primary" href="#/satis">${icon('cart')} Satışa Git</a>` : ''}`,
+      ${d.status === 'stock' ? `<button class="btn primary" data-sell>${icon('cart')} Satışa Ekle</button>` : ''}`,
+  });
+  $('[data-lbl]', m.el)?.addEventListener('click', () => labelDialog([{ item: deviceLabel(d), adet: 1 }]));
+  $('[data-sell]', m.el)?.addEventListener('click', () => {
+    sessionStorage.setItem('vs_scan_add', JSON.stringify({ type: 'device', id: d.id }));
+    m.close(); location.hash = '#/satis';
   });
   $('[data-edit]', m.el)?.addEventListener('click', () => {
     m.close();

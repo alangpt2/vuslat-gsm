@@ -3,6 +3,7 @@ import { all, get, run, tx } from '../db.js';
 import {
   bad, notFound, need, str, num, r2, scrub, moveStock, addCash, addLedger, method, dateRange,
 } from '../util.js';
+import { nextLabelCode, normCode } from './labels.js';
 
 // ---------- Kategoriler ----------
 route('GET', '/api/categories', () =>
@@ -39,9 +40,9 @@ route('GET', '/api/products', ({ query, user }) => {
   if (query.q) {
     const terms = String(query.q).trim().split(/\s+/).slice(0, 5);
     for (const t of terms) {
-      where.push(`(p.name LIKE ? OR p.brand LIKE ? OR p.model LIKE ? OR p.barcode = ? OR c.name LIKE ?)`);
+      where.push(`(p.name LIKE ? OR p.brand LIKE ? OR p.model LIKE ? OR p.barcode = ? OR p.code = ? OR c.name LIKE ?)`);
       const like = `%${t}%`;
-      args.push(like, like, like, t, like);
+      args.push(like, like, like, t, normCode(t), like);
     }
   }
   const limit = Math.min(parseInt(query.limit, 10) || 500, 2000);
@@ -54,7 +55,7 @@ route('GET', '/api/products', ({ query, user }) => {
 });
 
 route('GET', '/api/products/barcode/:code', ({ params, user }) => {
-  const p = get(`${PRODUCT_SELECT} WHERE p.barcode=? AND p.active=1`, params.code);
+  const p = get(`${PRODUCT_SELECT} WHERE (p.barcode=? OR p.code=?) AND p.active=1`, params.code, normCode(params.code));
   if (!p) throw notFound('Bu barkoda ait ürün yok');
   return scrub(user, p);
 });
@@ -87,17 +88,20 @@ function productFields(body) {
 }
 
 function checkBarcode(barcode, exceptId = 0) {
-  if (barcode && get('SELECT id FROM products WHERE barcode=? AND id<>? AND active=1', barcode, exceptId))
+  if (!barcode) return;
+  if (get('SELECT id FROM products WHERE barcode=? AND id<>? AND active=1', barcode, exceptId))
     throw bad('Bu barkod başka bir üründe kayıtlı');
+  if (get('SELECT id FROM products WHERE code=? AND id<>?', normCode(barcode), exceptId) || get('SELECT id FROM devices WHERE code=?', normCode(barcode)))
+    throw bad('Bu barkod dükkanın etiket kodlarından biriyle aynı. Fabrika barkodunu okutun ya da boş bırakın.');
 }
 
 route('POST', '/api/products', ({ body, user }) => tx(() => {
   const f = productFields(body);
   checkBarcode(f.barcode);
   const id = run(
-    `INSERT INTO products(name, category_id, brand, model, barcode, buy_price, sell_price, min_stock, track_stock, active, notes)
-     VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
-    f.name, f.category_id, f.brand, f.model, f.barcode, f.buy_price, f.sell_price, f.min_stock, f.track_stock, f.active, f.notes
+    `INSERT INTO products(name, category_id, brand, model, barcode, buy_price, sell_price, min_stock, track_stock, active, notes, code)
+     VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
+    f.name, f.category_id, f.brand, f.model, f.barcode, f.buy_price, f.sell_price, f.min_stock, f.track_stock, f.active, f.notes, nextLabelCode()
   ).id;
   const initial = num(body.initial_stock, 'Başlangıç stoğu');
   if (initial && f.track_stock) moveStock(id, initial, 'initial', { note: 'Açılış stoğu', user_id: user.id });

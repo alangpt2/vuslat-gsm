@@ -78,6 +78,21 @@ Sadece boş kategori başlıkları (Kırılmaz Cam, Kılıf, Şarj Aleti…) haz
 
 **Yetkiler:** Personel alış fiyatlarını, kârı, raporları, mal alımlarını ve tedarikçileri göremez.
 
+## Barkod sistemi (etiket yazıcısı + barkod okuyucu)
+
+Her ürüne ve her telefona kaydedilirken dükkanın kendi kodu verilir: **UV001, UV002…** (Ürünler ve Telefon Cihazları ekranında ismin altında görünür).
+
+**Etiket basma** (Xprinter XP-480B, 60 x 40 mm etiket):
+- Yeni ürün / cihaz kaydedince program "Etiket basılsın mı?" diye sorar. Adet, stoktaki miktar kadar dolu gelir.
+- Mal alımı kaydedince gelen ürünlerin etiketlerini gelen adet kadar basmayı önerir.
+- Sonradan basmak için: Ürünler & Stok listesinde **Etiket** butonu, ürün/cihaz detayında **Etiket Bas**.
+- Ayarlar → **Etiket Yazıcısı**: yazıcı seçimi, etiket ölçüsü, başlık yazısı (DSN TEKNOLOJİ), kod ön eki ve sıradaki numara.
+  Etiket kayarsa **Kağıdı tanıt (kalibrasyon)**, baş aşağı çıkarsa **180° çevir**, simsiyah çıkarsa **Renkleri ters çevir**.
+
+**Barkod okutma:** Programın herhangi bir ekranında etiketi okutun. Ürün kartı açılır: ad, fiyat, **stokta kaç adet olduğu**.
+**Satışa Ekle** deyince Hızlı Satış'a geçer. Ödeme alınıp satış tamamlanınca stoktan düşer ve kasaya işlenir.
+Hızlı Satış ekranındayken okutulan ürün direkt sepete eklenir. Kutudaki fabrika barkodu ve telefonun IMEI'si de okutulabilir.
+
 ## 4. Telefondan / tabletten kullanma
 
 Ana program bilgisayarda **açıkken**, aynı Wi-Fi'ye bağlı telefonda tarayıcıyı açın ve adresi yazın.

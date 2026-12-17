@@ -3,6 +3,8 @@ import {
 } from '../lib.js';
 import { customerPicker } from '../components.js';
 import { printSale } from '../print.js';
+import { SCAN_ADD_KEY } from '../scan.js';
+import { normCode } from '../labels.js';
 
 const CART_KEY = 'vs_cart';
 
@@ -77,7 +79,7 @@ export default async function ({ el, actions }) {
       return devices.filter((d) => !term || match(`${d.brand} ${d.model} ${d.imei || ''} ${d.color || ''} ${d.storage || ''}`.toLocaleLowerCase('tr'), term));
     }
     return products.filter((p) => (!cat || String(p.category_id) === String(cat)) &&
-      (!term || p.barcode === q.value.trim() || match(`${p.name} ${p.brand || ''} ${p.model || ''} ${p.category_name || ''}`.toLocaleLowerCase('tr'), term)));
+      (!term || p.barcode === q.value.trim() || (p.code && p.code === normCode(q.value)) || match(`${p.name} ${p.brand || ''} ${p.model || ''} ${p.category_name || ''}`.toLocaleLowerCase('tr'), term)));
   };
   const renderGrid = () => {
     const list = filtered().slice(0, 120);
@@ -232,22 +234,64 @@ export default async function ({ el, actions }) {
 
   // ---------- Olaylar ----------
   q.addEventListener('input', debounce(renderGrid, 120));
+  // Barkod / etiket kodu / IMEI ile ekle. true: bulundu ve eklendi
+  const addByCode = async (code) => {
+    const nc = normCode(code);
+    const local = products.find((p) => (p.code && p.code === nc) || (p.barcode && p.barcode === code.trim()));
+    if (local) { addProduct(local); return true; }
+    let r;
+    try { r = await GET(`/api/scan/${encodeURIComponent(code.trim())}`); } catch { return false; }
+    if (r.type === 'device') {
+      if (r.item.status !== 'stock') { toast(`${r.item.brand} ${r.item.model} daha önce satılmış`, 'err'); return true; }
+      addDevice(r.item); return true;
+    }
+    if (r.type === 'product') {
+      if (!r.item.active) { toast(`${r.item.name} pasif ürün`, 'err'); return true; }
+      products = await GET('/api/products?limit=2000');
+      addProduct(products.find((p) => p.id === r.item.id) || r.item); return true;
+    }
+    return false;
+  };
   q.addEventListener('keydown', async (e) => {
     if (e.key !== 'Enter') return;
     e.preventDefault();
     const code = q.value.trim();
     if (!code) return;
+    const list = filtered();
     if (tab === 'products') {
-      const byCode = products.find((p) => p.barcode && p.barcode === code);
-      const list = filtered();
+      const nc = normCode(code);
+      const byCode = products.find((p) => (p.barcode && p.barcode === code) || (p.code && p.code === nc));
       const pick = byCode || (list.length === 1 ? list[0] : null);
-      if (pick) { addProduct(pick); q.value = ''; renderGrid(); }
-      else if (!list.length) toast('Ürün bulunamadı', 'err');
-    } else {
-      const list = filtered();
-      if (list.length === 1) { addDevice(list[0]); q.value = ''; renderGrid(); }
-    }
+      if (pick) { addProduct(pick); q.value = ''; renderGrid(); return; }
+      if (list.length) return;
+    } else if (list.length === 1) { addDevice(list[0]); q.value = ''; renderGrid(); return; }
+    if (await addByCode(code)) { q.value = ''; renderGrid(); }
+    else toast('Ürün bulunamadı', 'err');
   });
+  // Arama kutusu dışındayken okutulan kodlar (scan.js) → direkt sepete
+  const onScan = async (e) => {
+    e.preventDefault();
+    if (!(await addByCode(e.detail.code))) toast(`"${e.detail.code}" kodlu ürün bulunamadı`, 'err');
+    q.focus();
+  };
+  // Okutma kartındaki "Satışa Ekle"
+  const takePending = async () => {
+    let p;
+    try { p = JSON.parse(sessionStorage.getItem(SCAN_ADD_KEY) || 'null'); } catch {}
+    sessionStorage.removeItem(SCAN_ADD_KEY);
+    if (!p) return;
+    try {
+      if (p.type === 'device') {
+        const d = await GET(`/api/devices/${p.id}`);
+        if (d.status === 'stock') addDevice(d); else toast('Bu cihaz daha önce satılmış', 'err');
+      } else {
+        const prod = products.find((x) => x.id === p.id) || await GET(`/api/products/${p.id}`);
+        addProduct(prod);
+      }
+    } catch (err) { fail(err); }
+  };
+  window.addEventListener('vs:scan', onScan);
+  window.addEventListener('vs:scan-add', takePending);
   $('[data-tabs]', el).onclick = async (e) => {
     const b = e.target.closest('button');
     if (!b) return;
@@ -295,4 +339,9 @@ export default async function ({ el, actions }) {
 
   renderCats(); renderGrid(); renderCart();
   q.focus();
+  takePending();
+  return () => {
+    window.removeEventListener('vs:scan', onScan);
+    window.removeEventListener('vs:scan-add', takePending);
+  };
 }

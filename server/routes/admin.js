@@ -107,6 +107,9 @@ route('PUT', '/api/users/:id', ({ params, body, user }) => {
 const PUBLIC_SETTINGS = [
   'shop_name', 'shop_subtitle', 'shop_phone', 'shop_address', 'receipt_footer', 'service_terms',
   'wa_ready_template', 'wa_received_template', 'default_warranty_days', 'print_size',
+  'label_printer', 'label_method', 'label_width', 'label_height', 'label_gap', 'label_header', 'label_prefix',
+  'label_digits', 'label_next_no', 'label_density', 'label_speed', 'label_offset_x', 'label_offset_y',
+  'label_flip', 'label_invert', 'label_thousands', 'label_upper',
 ];
 const ADMIN_SETTINGS = ['backup_dir', 'backup_keep', 'last_backup'];
 

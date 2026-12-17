@@ -291,6 +291,13 @@ export function addColumn(table, column, definition) {
 }
 const MIGRATIONS = [
   // Örnek: { v: 2, up: () => addColumn('products', 'image', 'TEXT') },
+  // v2: barkod etiket sistemi — ürün ve cihazlara dükkanın kendi kodu (UV001…)
+  { v: 2, up: () => {
+    addColumn('products', 'code', 'TEXT');
+    addColumn('devices', 'code', 'TEXT');
+    db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS ux_products_code ON products(code);
+             CREATE UNIQUE INDEX IF NOT EXISTS ux_devices_code ON devices(code);`);
+  } },
 ];
 export const SCHEMA_VERSION = MIGRATIONS.reduce((m, x) => Math.max(m, x.v), 1);
 
@@ -334,6 +341,24 @@ const DEFAULT_SETTINGS = {
   print_size: 'a5',
   backup_dir: '',
   backup_keep: '30',
+  // Barkod etiketi (Xprinter XP-480B, TSPL)
+  label_printer: '',
+  label_method: 'raw',
+  label_width: '60',
+  label_height: '40',
+  label_gap: '2',
+  label_header: 'DSN TEKNOLOJİ',
+  label_prefix: 'UV',
+  label_digits: '3',
+  label_next_no: '1',
+  label_density: '8',
+  label_speed: '4',
+  label_offset_x: '0',
+  label_offset_y: '0',
+  label_flip: '0',
+  label_invert: '0',
+  label_thousands: '0',
+  label_upper: '1',
 };
 
 function seed() {

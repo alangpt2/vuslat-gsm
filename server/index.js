@@ -17,6 +17,7 @@ import './routes/sales.js';
 import './routes/devices.js';
 import './routes/repairs.js';
 import './routes/cash.js';
+import './routes/labels.js';
 
 const PUBLIC = path.join(ROOT, 'public');
 const MIME = {
@@ -44,7 +45,7 @@ function readBody(req) {
     const chunks = [];
     req.on('data', (c) => {
       size += c.length;
-      if (size > 2_000_000) { reject(new HttpError(413, 'İstek çok büyük')); req.destroy(); }
+      if (size > 12_000_000) { reject(new HttpError(413, 'İstek çok büyük')); req.destroy(); }
       else chunks.push(c);
     });
     req.on('end', () => {

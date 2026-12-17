@@ -1,6 +1,7 @@
 import { $, esc, icon, GET, POST, money, parseNum, r2, toast, fail, field, sel, methodSel, moneyInp, navigate, state } from '../lib.js';
 import { productSearch, loadCategories } from '../components.js';
 import { productForm } from './products.js';
+import { labelDialog, productLabel } from '../labels.js';
 
 export default async function ({ el, actions }) {
   actions(`<a class="btn" href="#/alim">${icon('back')} Mal Alımları</a>`);
@@ -91,7 +92,11 @@ export default async function ({ el, actions }) {
         paid: parseNum(paidInp.value), method: $('[name=method]', el).value, note: $('[name=note]', el).value,
       });
       toast(`Mal alımı #${id} kaydedildi, stoklar güncellendi`);
-      navigate('/alim');
+      const prods = await Promise.all(lines.map((l) => GET(`/api/products/${l.product_id}`).catch(() => null)));
+      const entries = lines.map((l, i) => prods[i] && { item: productLabel(prods[i]), adet: Math.min(500, Math.ceil(l.qty)) }).filter(Boolean);
+      if (entries.length) {
+        labelDialog(entries, { title: 'Gelen ürünlere etiket basılsın mı?', intro: 'Adetler gelen miktar kadar dolduruldu. İstemediğin satırı 0 yap.', onClose: () => navigate('/alim') });
+      } else navigate('/alim');
     } catch (err) { fail(err); btn.disabled = false; }
   };
   render();
