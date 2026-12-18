@@ -512,3 +512,16 @@ table.t { width: 100%; border-collapse: collapse; }
 .scan-stock b { font-size: 26px; font-weight: 800; }
 .scan-stock span { font-size: 12px; color: var(--text-2, #9a9a9a); }
 .scan-stock.green b { color: var(--green); } .scan-stock.red b { color: var(--red); } .scan-stock.amber b { color: var(--amber); }
+
+/* ---------- Etiket Bas sayfası ---------- */
+.lbl-page { align-items: start; }
+.lbl-results { display: flex; flex-direction: column; gap: 6px; max-height: 340px; overflow-y: auto; }
+.lbl-hit { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; cursor: pointer; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: rgba(255,255,255,.02); color: inherit; font: inherit; }
+.lbl-hit:hover { border-color: var(--border-strong); background: rgba(255,255,255,.06); }
+.lbl-q-card { position: sticky; top: 12px; }
+.lbl-queue { display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 330px); min-height: 120px; overflow-y: auto; }
+.lbl-qrow { display: flex; gap: 12px; align-items: center; padding: 10px; border: 1px solid var(--border-strong); border-radius: 12px; background: rgba(255,255,255,.02); }
+.lbl-qrow .lbl-prev { width: 168px; }
+.lbl-qform { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.lbl-q-foot { border-top: 1px solid var(--border); padding-top: 14px; padding-bottom: 14px; }
+@media (max-width: 900px) { .lbl-page { grid-template-columns: 1fr; } .lbl-q-card { position: static; } .lbl-qrow { flex-direction: column; align-items: stretch; } .lbl-qrow .lbl-prev { width: 100%; } }

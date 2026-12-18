@@ -32,6 +32,7 @@ export const parseNum = (v) => {
   if (v == null || v === '') return 0;
   let s = String(v).trim().replace(/\s|₺/g, '');
   if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, ''); // 65.000 → 65000
   const n = Number(s);
   return Number.isFinite(n) ? n : 0;
 };

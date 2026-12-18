@@ -96,6 +96,14 @@ try {
     [IO.File]::WriteAllText((Join-Path $dest 'NOTLAR.txt'), [string]$m.notes, $Utf8)
   } else { Adim "Surum $v zaten mevcut." }
 
+  # 3b) Acik olan Vuslat GSM'i kapat (yeni surum acilsin diye; veri guvende)
+  $acik = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+    ($_.ExecutablePath -eq $node) -or ($_.CommandLine -and $_.CommandLine -like "*$Data\pencere*") })
+  if ($acik.Count) {
+    Adim 'Acik olan Vuslat GSM kapatiliyor...'
+    foreach ($p in $acik) { try { Stop-Process -Id $p.ProcessId -Force -ErrorAction Stop } catch {} }
+    Start-Sleep -Seconds 2
+  }
   # 4) Durum dosyasi (veriye dokunmaz)
   $stateFile = Join-Path $App 'durum.json'
   $st = @{}

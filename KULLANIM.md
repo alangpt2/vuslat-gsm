@@ -86,6 +86,7 @@ Her ürüne ve her telefona kaydedilirken dükkanın kendi kodu verilir: **UV001
 - Yeni ürün / cihaz kaydedince program "Etiket basılsın mı?" diye sorar. Adet, stoktaki miktar kadar dolu gelir.
 - Mal alımı kaydedince gelen ürünlerin etiketlerini gelen adet kadar basmayı önerir.
 - Sonradan basmak için: Ürünler & Stok listesinde **Etiket** butonu, ürün/cihaz detayında **Etiket Bas**.
+- **Etiket Bas** sekmesi (sol menü, Stok altında): ürün/telefon ara ya da etiketi okut → listeye ekle. Listede adı ve fiyatı istediğin gibi değiştir (ürün kaydı değişmez), adet yaz, toplu bas. **Serbest etiket yaz** ile ürüne bağlı olmayan etiket de basılır.
 - Ayarlar → **Etiket Yazıcısı**: yazıcı seçimi, etiket ölçüsü, başlık yazısı (DSN TEKNOLOJİ), kod ön eki ve sıradaki numara.
   Etiket kayarsa **Kağıdı tanıt (kalibrasyon)**, baş aşağı çıkarsa **180° çevir**, simsiyah çıkarsa **Renkleri ters çevir**.
 
