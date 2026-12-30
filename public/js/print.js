@@ -63,7 +63,28 @@ function header() {
     ${s.shop_phone ? `<div class="sub">Tel: ${esc(s.shop_phone)}</div>` : ''}</div>`;
 }
 
+// ---------- Satış fişi: tek etiket (60x40) ----------
 export function printSale(sale) {
+  const pays = Object.entries(METHOD).filter(([k]) => sale['paid_' + k] > 0).map(([k, l]) => `${l.split('/')[0]} ${tl(sale['paid_' + k])}`);
+  infoLabelDialog(() => ({
+    left: state.settings.shop_name || 'Vuslat GSM',
+    right: saleNo(sale.id),
+    sale: {
+      info: [fmtDate(sale.created_at), sale.customer_name].filter(Boolean).join(' - '),
+      items: sale.items.map((i) => ({ name: `${i.qty !== 1 ? `${num(i.qty)} x ` : ''}${i.name}`, total: i.total })),
+      total: sale.total,
+      note: sale.status === 'cancelled' ? 'İPTAL' : '',
+      pays: [
+        [sale.discount > 0 && `İndirim ${tl(sale.discount)}`, sale.credit > 0 && `Kalan (Veresiye) ${tl(sale.credit)}`].filter(Boolean).join(' / '),
+        pays.join(' / '),
+      ].filter(Boolean),
+      legal: 'Bilgi fişidir, mali değeri yoktur.',
+    },
+  }), { title: 'Satış Fişi', full: () => printSaleForm(sale) });
+}
+
+// ---------- Satış fişi: uzun form (normal yazıcı) ----------
+function printSaleForm(sale) {
   const payments = Object.entries(METHOD)
     .map(([k, l]) => [l, sale['paid_' + k]])
     .filter(([, v]) => v > 0);
@@ -91,7 +112,7 @@ export function printSale(sale) {
 }
 
 // ---------- Servis fişi: tek etiket (60x40) ----------
-const tl = (n) => `${num(n)} TL`;
+const tl = (n) => { const v = Math.round((Number(n) || 0) * 100) / 100; return `${v.toLocaleString('tr-TR', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 })} TL`; };
 const deviceLine = (r) => [[r.brand, r.model].filter(Boolean).join(' '), r.color].filter(Boolean).join(' - ');
 const warrantyEnd = (r) => {
   if (!(r.warranty_days > 0 && r.delivered_at)) return null;

@@ -97,7 +97,7 @@ export function renderLabel(item, c = labelCfg(), { test = false } = {}) {
   g.save();
   g.translate(Math.round(c.dx * DOTS_PER_MM), Math.round(c.dy * DOTS_PER_MM));
   g.fillStyle = '#000';
-  if (test) drawTest(g, W, H, c); else if (item.rows) drawInfo(g, W, H, item); else drawLabel(g, W, H, item, c);
+  if (test) drawTest(g, W, H, c); else if (item.rows) drawInfo(g, W, H, item); else if (item.sale) drawSale(g, W, H, item); else drawLabel(g, W, H, item, c);
   g.restore();
 
   const img = g.getImageData(0, 0, W, H);
@@ -145,12 +145,8 @@ function drawLabel(g, W, H, item, c) {
   fitText(g, code, W / 2, y(0.905), innerW, H * 0.085, '600');
 }
 
-/**
- * Bilgi etiketi (servis fişi): üstte dükkan adı + numara, altında "Başlık: değer" satırları.
- * Yazı boyutu tüm bilgi TEK etikete sığana kadar küçülür; yine sığmazsa uzun değerler "…" ile kısalır.
- * item: { left, right, rows: [[başlık, değer]] }
- */
-function drawInfo(g, W, H, item) {
+/** Üst bant: solda dükkan adı, sağda kayıt numarası. */
+function drawHead(g, W, H, item) {
   const mx = Math.round(W * 0.035);
   const innerW = W - mx * 2;
   const hTop = Math.round(H * 0.04), hBot = Math.round(H * 0.19);
@@ -167,57 +163,85 @@ function drawInfo(g, W, H, item) {
   g.textAlign = 'left';
   g.fillText(item.left, mx + pad, cy);
   g.fillStyle = '#000';
+  return { mx, innerW, hBot };
+}
 
+/** Yazıyı kelimelerden böler (seçili fontla). maxLines'a sığmazsa sonu "…" olur. */
+function wrapText(g, text, firstW, restW, maxLines) {
+  const lines = [''];
+  const room = () => (lines.length === 1 ? firstW : restW);
+  let cut = false;
+  for (let word of text.split(' ')) {
+    const joined = lines.at(-1) ? `${lines.at(-1)} ${word}` : word;
+    if (g.measureText(joined).width <= room()) { lines[lines.length - 1] = joined; continue; }
+    if (lines.at(-1)) { if (lines.length >= maxLines) { cut = true; break; } lines.push(''); }
+    while (g.measureText(word).width > room()) { // boşluksuz çok uzun yazı
+      let n = word.length;
+      while (n > 1 && g.measureText(word.slice(0, n)).width > room()) n--;
+      if (n >= word.length) break;
+      lines[lines.length - 1] = word.slice(0, n);
+      word = word.slice(n);
+      if (lines.length >= maxLines) { cut = true; break; }
+      lines.push('');
+    }
+    if (cut) break;
+    lines[lines.length - 1] = word;
+  }
+  if (cut) {
+    let t = lines.at(-1);
+    while (t && g.measureText(t + '…').width > room()) t = t.slice(0, -1);
+    lines[lines.length - 1] = t.trimEnd() + '…';
+  }
+  lines.cut = cut;
+  return lines;
+}
+
+/**
+ * Satırları alana sığdırır. wrap(row, size, maxLines) → wrapText sonucu.
+ * Önce yazıyı küçültür (hiçbir şey kesilmeden), yetmezse en küçük yazıda en uzun satırlardan kısaltır.
+ * @returns {{ size, blocks }} veya hiç sığmıyorsa null
+ */
+function fitBlocks(rows, wrap, max, min, avail) {
+  const height = (bl, z) => bl.reduce((n, l) => n + l.length, 0) * z * LINE_H;
+  for (let z = max; z >= min; z--) {
+    const blocks = rows.map((r) => wrap(r, z, 9));
+    if (blocks.every((l) => !l.cut) && height(blocks, z) <= avail) return { size: z, blocks };
+  }
+  const blocks = rows.map((r) => wrap(r, min, 9));
+  while (height(blocks, min) > avail) {
+    let k = 0;
+    blocks.forEach((l, i) => { if (l.length >= blocks[k].length) k = i; });
+    if (blocks[k].length === 1) return null;
+    blocks[k] = wrap(rows[k], min, blocks[k].length - 1);
+  }
+  return { size: min, blocks };
+}
+const LINE_H = 1.18;
+
+/**
+ * Bilgi etiketi (servis fişi): üstte dükkan adı + numara, altında "Başlık: değer" satırları.
+ * Yazı boyutu tüm bilgi TEK etikete sığana kadar küçülür; yine sığmazsa uzun değerler "…" ile kısalır.
+ * item: { left, right, rows: [[başlık, değer]] }
+ */
+function drawInfo(g, W, H, item) {
+  const { mx, innerW, hBot } = drawHead(g, W, H, item);
   const top = hBot + Math.round(H * 0.025), bottom = Math.round(H * 0.965);
   const rows = item.rows.filter(([, v]) => String(v ?? '').trim()).map(([k, v]) => [k, String(v).replace(/\s+/g, ' ').trim()]);
   const font = (size, bold) => { g.font = `${bold ? 'bold' : '600'} ${size}px ${FONT}`; };
 
-  // Satırları verilen yazı boyutunda böler: [{ label, text }]
-  const layout = (size, maxLines) => {
-    const out = [];
-    for (const [k, v] of rows) {
-      const label = k ? `${k}: ` : '';
-      font(size, false);
-      const lw = label ? g.measureText(label).width : 0;
-      font(size, true);
-      const lines = [''];
-      const room = () => innerW - (lines.length === 1 ? lw : 0);
-      let cut = false;
-      for (let word of v.split(' ')) {
-        const joined = lines.at(-1) ? `${lines.at(-1)} ${word}` : word;
-        if (g.measureText(joined).width <= room()) { lines[lines.length - 1] = joined; continue; }
-        if (lines.at(-1)) { if (lines.length >= maxLines) { cut = true; break; } lines.push(''); }
-        while (g.measureText(word).width > room()) { // boşluksuz çok uzun yazı
-          let n = word.length;
-          while (n > 1 && g.measureText(word.slice(0, n)).width > room()) n--;
-          lines[lines.length - 1] = word.slice(0, n);
-          word = word.slice(n);
-          if (lines.length >= maxLines) { cut = true; break; }
-          lines.push('');
-        }
-        if (cut) break;
-        lines[lines.length - 1] = word;
-      }
-      if (cut) {
-        let t = lines.at(-1);
-        while (t && g.measureText(t + '…').width > room()) t = t.slice(0, -1);
-        lines[lines.length - 1] = t.trimEnd() + '…';
-      }
-      lines.forEach((t, i) => out.push({ label: i ? '' : label, x: i ? 0 : lw, text: t }));
-    }
-    return out;
+  const labelW = (k, size) => { if (!k) return 0; font(size, false); return g.measureText(`${k}: `).width; };
+  const wrap = ([k, v], size, maxLines) => {
+    const lw = labelW(k, size);
+    font(size, true);
+    return wrapText(g, v, innerW - lw, innerW, maxLines);
   };
-  const LH = 1.2;
   const max = Math.round(H * 0.095), min = Math.min(18, Math.round(H * 0.056));
-  let size = min, lines = null;
-  for (const maxLines of [6, 4, 3, 2, 1]) {
-    for (let z = max; z >= min; z--) {
-      const l = layout(z, maxLines);
-      if (l.length * z * LH <= bottom - top) { size = z; lines = l; break; }
-    }
-    if (lines) break;
-  }
-  if (!lines) { lines = layout(min, 1); size = Math.max(8, Math.floor((bottom - top) / lines.length / LH)); lines = layout(size, 1); }
+  const small = Math.max(8, Math.floor((bottom - top) / rows.length / LINE_H));
+  const { size, blocks } = fitBlocks(rows, wrap, max, min, bottom - top)
+    || { size: small, blocks: rows.map((r) => wrap(r, small, 1)) };
+  const lines = blocks.flatMap((l, n) => l.map((text, i) => ({
+    text, label: !i && rows[n][0] ? `${rows[n][0]}: ` : '', x: i ? 0 : labelW(rows[n][0], size),
+  })));
   const step = Math.min(size * 1.5, (bottom - top) / lines.length);
   g.textAlign = 'left';
   lines.forEach((l, i) => {
@@ -225,6 +249,68 @@ function drawInfo(g, W, H, item) {
     if (l.label) { font(size, false); g.fillText(l.label, mx, y); }
     font(size, true);
     g.fillText(l.text, mx + l.x, y);
+  });
+}
+
+/**
+ * Satış fişi etiketi: ürünler + tutarlar üstte, TOPLAM ve ödeme altta sabit.
+ * Ürün çoksa yazı küçülür; yine sığmazsa kalanlar "+ N ürün daha" satırında toplanır (toplam hep doğru kalır).
+ * item: { left, right, sale: { info, items: [{ name, total }], total, pays: [], note, legal } }
+ */
+function drawSale(g, W, H, item) {
+  const { mx, innerW, hBot } = drawHead(g, W, H, item);
+  const s = item.sale;
+  const u = H / 320; // 40 mm etikete göre ölçek
+  const px = (n) => Math.max(9, Math.round(n * u));
+  const R = W - mx;
+  const tl = (n) => priceText(n, { thousands: true });
+  const font = (size, w = 'bold') => { g.font = `${w} ${size}px ${FONT}`; };
+  const one = (text, size, y, w = 'bold') => {
+    const z = fitSize(g, text, innerW, size, w); // önce küçült, hâlâ sığmıyorsa kısalt
+    if (z < size * 0.75) { font(Math.round(size * 0.75), w); text = wrapText(g, text, innerW, innerW, 1)[0]; }
+    g.textAlign = 'left'; g.fillText(text, mx, y);
+  };
+  g.fillStyle = '#000';
+  g.textBaseline = 'middle';
+
+  // Alttan yukarı: yasal not, ödeme satırları, TOPLAM
+  let y = Math.round(H * 0.975);
+  if (s.legal) { y -= px(16); g.textAlign = 'center'; fitText(g, s.legal, W / 2, y + px(8), innerW, px(15), '600'); }
+  for (const p of [...s.pays].reverse()) { y -= px(23); one(p, px(20), y + px(11)); }
+  y -= px(34);
+  g.textAlign = 'right'; const tot = tl(s.total); const ts = fitSize(g, tot, innerW * 0.68, px(31), 'bold');
+  g.fillText(tot, R, y + px(18));
+  g.textAlign = 'left'; font(Math.min(ts, px(25))); g.fillText(s.note || 'TOPLAM', mx, y + px(18));
+  y -= px(4);
+  g.fillRect(mx, y, innerW, 2);
+  const bottom = y - px(3);
+
+  let top = hBot + px(7);
+  one(s.info, px(19), top + px(10), '600');
+  top += px(25);
+
+  const wrap = (it, size, maxLines) => {
+    font(size);
+    const nameW = innerW - g.measureText(tl(it.total)).width - size * 0.6;
+    return wrapText(g, it.name, nameW, nameW, maxLines);
+  };
+  const min = px(17);
+  let items = s.items;
+  let fit = fitBlocks(items, wrap, px(27), min, bottom - top);
+  if (!fit) {
+    const n = Math.max(1, Math.floor((bottom - top) / (min * LINE_H)));
+    const rest = items.slice(n - 1);
+    items = [...items.slice(0, n - 1), { name: `+ ${rest.length} ürün daha`, total: rest.reduce((a, i) => a + i.total, 0) }];
+    fit = { size: min, blocks: items.map((i) => wrap(i, min, 1)) };
+  }
+  const { size } = fit;
+  const lines = fit.blocks.flatMap((l, n) => l.map((text, i) => ({ text, amount: i ? '' : tl(items[n].total) })));
+  font(size);
+  const step = Math.min(size * 1.4, (bottom - top) / lines.length);
+  lines.forEach((l, i) => {
+    const ly = top + step * (i + 0.5);
+    g.textAlign = 'left'; g.fillText(l.text, mx, ly);
+    if (l.amount) { g.textAlign = 'right'; g.fillText(l.amount, R, ly); }
   });
 }
 
@@ -308,7 +394,7 @@ export function labelDialog(entries, { title = 'Etiket Bas', intro = '', onClose
 }
 
 /**
- * Tek etiketlik bilgi fişi penceresi (servis kabul / teslim).
+ * Tek etiketlik fiş penceresi (servis kabul / teslim, satış).
  * make({ extra }) → renderLabel öğesi. extra: isteğe bağlı kutucuk, full: uzun formu normal yazıcıdan basar.
  */
 export function infoLabelDialog(make, { title, extra = '', full } = {}) {
@@ -321,7 +407,7 @@ export function infoLabelDialog(make, { title, extra = '', full } = {}) {
       </div></div>
       ${extra ? `<label class="check"><input type="checkbox" data-extra> ${esc(extra)}</label>` : ''}
     </div>`,
-    footer: `${full ? `<button class="btn" data-full title="İmzalı ve şartlı uzun form, normal yazıcı içindir">A5 form</button><div class="spacer"></div>` : ''}
+    footer: `${full ? `<button class="btn" data-full title="Uzun form, normal yazıcı içindir">A5 form</button><div class="spacer"></div>` : ''}
       <button class="btn" data-cancel>Vazgeç</button><button class="btn primary" data-print>${icon('print')} <span data-ptext></span></button>`,
   });
   const cfg = labelCfg();

@@ -64,7 +64,7 @@ Sadece boş kategori başlıkları (Kırılmaz Cam, Kılıf, Şarj Aleti…) haz
 
 | İş | Nereden |
 |---|---|
-| Aksesuar / cihaz satışı | **Hızlı Satış** (F2). Ürüne tıkla, ödeme yöntemini seç, *Satışı Tamamla* |
+| Aksesuar / cihaz satışı | **Hızlı Satış** (F2). Ürüne tıkla, ödeme yöntemini seç, *Satışı Tamamla*. *Fiş Yazdır* tek etiketlik satış fişi basar (istenirse A5 form) |
 | Veresiye satış | Hızlı Satış → müşteri seç → *Veresiye* veya *Parçalı* (eksik kalan tutar borç yazılır) |
 | Cihaz tamire alma | **Teknik Servis → Yeni Kayıt** (F4). Tek etiketlik kabul etiketi basılır (istenirse A5 form), WhatsApp ile bilgi gönderilir |
 | Tamirde parça kullanma | Servis detayı → *Kullanılan Parçalar* (stoktan otomatik düşer) |
