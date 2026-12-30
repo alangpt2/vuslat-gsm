@@ -60,7 +60,7 @@ export default async function ({ el, actions, query }) {
         <div class="card-b stack">
           ${field('Alınan kapora / ön ödeme', moneyInp('deposit', ''), { hint: 'Kapora alınmadıysa boş bırakın' })}
           ${field('Ödeme yöntemi', methodSel('deposit_method'))}
-          <label class="check"><input type="checkbox" name="print" checked> Kayıttan sonra kabul fişini yazdır</label>
+          <label class="check"><input type="checkbox" name="print" checked> Kayıttan sonra kabul etiketi bas</label>
           <button class="btn primary lg" type="submit" style="width:100%">${icon('check')} Servis Kaydını Oluştur</button>
           <p class="small faint" style="margin:0">Kayıt sonrası müşteriye WhatsApp ile bilgi mesajı gönderebilirsiniz.</p>
         </div>

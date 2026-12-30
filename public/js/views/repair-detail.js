@@ -31,14 +31,14 @@ export default async function ({ el, params, query, actions, setTitle }) {
     const waReady = waLink(r.customer_phone, waText('ready'));
     const waRecv = waLink(r.customer_phone, waText('received'));
     actions(`<a class="btn" href="#/servis">${icon('back')}<span class="hide-m">Liste</span></a>
-      <button class="btn" data-print>${icon('print')}<span class="hide-m">${r.status === 'delivered' ? 'Teslim Fişi' : 'Kabul Fişi'}</span></button>`);
+      <button class="btn" data-print>${icon('print')}<span class="hide-m">${r.status === 'delivered' ? 'Teslim Etiketi' : 'Kabul Etiketi'}</span></button>`);
     $('[data-print]').onclick = () => (r.status === 'delivered' ? printRepairDelivery(r) : printRepairIntake(r));
 
     el.innerHTML = `
       ${query.yeni ? `<div class="card card-b mb" style="border-color:rgba(255,255,255,.35);box-shadow:0 0 40px rgba(255,255,255,.08)"><div class="row">
         <span class="strong">${icon('check')} Servis kaydı oluşturuldu: ${repairNo(r.id)}</span><div class="spacer"></div>
         ${waRecv ? `<a class="btn wa sm" href="${waRecv}" target="_blank" rel="noopener">${icon('wa')} Müşteriye bilgi gönder</a>` : ''}
-        <button class="btn sm" data-print2>${icon('print')} Kabul fişi yazdır</button></div></div>` : ''}
+        <button class="btn sm" data-print2>${icon('print')} Kabul etiketi bas</button></div></div>` : ''}
       <div class="split">
         <div class="stack">
           <div class="card">
@@ -207,7 +207,7 @@ export default async function ({ el, params, query, actions, setTitle }) {
         </div>
         <div data-refund hidden>${field('Fazla kapora iadesi yöntemi', methodSel('refund_method'))}</div>
         ${field('Yapılan işlem (fişe yazılır)', `<textarea class="input" name="diagnosis" rows="2">${esc(r.diagnosis || '')}</textarea>`)}
-        <label class="check"><input type="checkbox" name="print" checked> Teslim fişini yazdır</label>
+        <label class="check"><input type="checkbox" name="print" checked> Teslim etiketi bas</label>
       </div>`,
       onOpen: (m) => {
         const f = $('form', m);

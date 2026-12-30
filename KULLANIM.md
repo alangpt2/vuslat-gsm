@@ -66,10 +66,10 @@ Sadece boş kategori başlıkları (Kırılmaz Cam, Kılıf, Şarj Aleti…) haz
 |---|---|
 | Aksesuar / cihaz satışı | **Hızlı Satış** (F2). Ürüne tıkla, ödeme yöntemini seç, *Satışı Tamamla* |
 | Veresiye satış | Hızlı Satış → müşteri seç → *Veresiye* veya *Parçalı* (eksik kalan tutar borç yazılır) |
-| Cihaz tamire alma | **Teknik Servis → Yeni Kayıt** (F4). Kabul fişi yazdırılır, WhatsApp ile bilgi gönderilir |
+| Cihaz tamire alma | **Teknik Servis → Yeni Kayıt** (F4). Tek etiketlik kabul etiketi basılır (istenirse A5 form), WhatsApp ile bilgi gönderilir |
 | Tamirde parça kullanma | Servis detayı → *Kullanılan Parçalar* (stoktan otomatik düşer) |
 | Cihaz hazır | Servis detayı → durum *Hazır* → **"Cihazınız hazır" WhatsApp mesajı** |
-| Teslim | Servis detayı → *Teslim Et* (ücret, ödeme, garanti; teslim fişi) |
+| Teslim | Servis detayı → *Teslim Et* (ücret, ödeme, garanti; teslim etiketi) |
 | 2. el telefon alma | **Telefon Cihazları → Cihaz Alımı** (satan kişinin ad/TC/telefon + IMEI) |
 | Toptancıdan mal gelince | **Mal Alımı → Yeni** (stok artar, maliyet güncellenir, kalan borç cariye yazılır) |
 | Veresiye tahsilatı | **Müşteriler** → müşteri → *Tahsilat Al* |

@@ -97,7 +97,7 @@ export function renderLabel(item, c = labelCfg(), { test = false } = {}) {
   g.save();
   g.translate(Math.round(c.dx * DOTS_PER_MM), Math.round(c.dy * DOTS_PER_MM));
   g.fillStyle = '#000';
-  if (test) drawTest(g, W, H, c); else drawLabel(g, W, H, item, c);
+  if (test) drawTest(g, W, H, c); else if (item.rows) drawInfo(g, W, H, item); else drawLabel(g, W, H, item, c);
   g.restore();
 
   const img = g.getImageData(0, 0, W, H);
@@ -143,6 +143,89 @@ function drawLabel(g, W, H, item, c) {
   let black = true;
   for (const m of mods) { if (black) g.fillRect(x, bTop, m * mw, bH); x += m * mw; black = !black; }
   fitText(g, code, W / 2, y(0.905), innerW, H * 0.085, '600');
+}
+
+/**
+ * Bilgi etiketi (servis fişi): üstte dükkan adı + numara, altında "Başlık: değer" satırları.
+ * Yazı boyutu tüm bilgi TEK etikete sığana kadar küçülür; yine sığmazsa uzun değerler "…" ile kısalır.
+ * item: { left, right, rows: [[başlık, değer]] }
+ */
+function drawInfo(g, W, H, item) {
+  const mx = Math.round(W * 0.035);
+  const innerW = W - mx * 2;
+  const hTop = Math.round(H * 0.04), hBot = Math.round(H * 0.19);
+  g.fillRect(mx, hTop, innerW, hBot - hTop);
+  g.fillStyle = '#fff';
+  g.textBaseline = 'middle';
+  const cy = (hTop + hBot) / 2 + 1;
+  const pad = Math.round(W * 0.02);
+  const rs = fitSize(g, item.right, innerW * 0.5, (hBot - hTop) * 0.72, 'bold');
+  g.textAlign = 'right';
+  g.fillText(item.right, W - mx - pad, cy);
+  const rw = g.measureText(item.right).width;
+  fitSize(g, item.left, innerW - rw - pad * 4, rs, 'bold');
+  g.textAlign = 'left';
+  g.fillText(item.left, mx + pad, cy);
+  g.fillStyle = '#000';
+
+  const top = hBot + Math.round(H * 0.025), bottom = Math.round(H * 0.965);
+  const rows = item.rows.filter(([, v]) => String(v ?? '').trim()).map(([k, v]) => [k, String(v).replace(/\s+/g, ' ').trim()]);
+  const font = (size, bold) => { g.font = `${bold ? 'bold' : '600'} ${size}px ${FONT}`; };
+
+  // Satırları verilen yazı boyutunda böler: [{ label, text }]
+  const layout = (size, maxLines) => {
+    const out = [];
+    for (const [k, v] of rows) {
+      const label = k ? `${k}: ` : '';
+      font(size, false);
+      const lw = label ? g.measureText(label).width : 0;
+      font(size, true);
+      const lines = [''];
+      const room = () => innerW - (lines.length === 1 ? lw : 0);
+      let cut = false;
+      for (let word of v.split(' ')) {
+        const joined = lines.at(-1) ? `${lines.at(-1)} ${word}` : word;
+        if (g.measureText(joined).width <= room()) { lines[lines.length - 1] = joined; continue; }
+        if (lines.at(-1)) { if (lines.length >= maxLines) { cut = true; break; } lines.push(''); }
+        while (g.measureText(word).width > room()) { // boşluksuz çok uzun yazı
+          let n = word.length;
+          while (n > 1 && g.measureText(word.slice(0, n)).width > room()) n--;
+          lines[lines.length - 1] = word.slice(0, n);
+          word = word.slice(n);
+          if (lines.length >= maxLines) { cut = true; break; }
+          lines.push('');
+        }
+        if (cut) break;
+        lines[lines.length - 1] = word;
+      }
+      if (cut) {
+        let t = lines.at(-1);
+        while (t && g.measureText(t + '…').width > room()) t = t.slice(0, -1);
+        lines[lines.length - 1] = t.trimEnd() + '…';
+      }
+      lines.forEach((t, i) => out.push({ label: i ? '' : label, x: i ? 0 : lw, text: t }));
+    }
+    return out;
+  };
+  const LH = 1.2;
+  const max = Math.round(H * 0.095), min = Math.min(18, Math.round(H * 0.056));
+  let size = min, lines = null;
+  for (const maxLines of [6, 4, 3, 2, 1]) {
+    for (let z = max; z >= min; z--) {
+      const l = layout(z, maxLines);
+      if (l.length * z * LH <= bottom - top) { size = z; lines = l; break; }
+    }
+    if (lines) break;
+  }
+  if (!lines) { lines = layout(min, 1); size = Math.max(8, Math.floor((bottom - top) / lines.length / LH)); lines = layout(size, 1); }
+  const step = Math.min(size * 1.5, (bottom - top) / lines.length);
+  g.textAlign = 'left';
+  lines.forEach((l, i) => {
+    const y = top + step * (i + 0.5);
+    if (l.label) { font(size, false); g.fillText(l.label, mx, y); }
+    font(size, true);
+    g.fillText(l.text, mx + l.x, y);
+  });
 }
 
 function drawTest(g, W, H, c) {
@@ -221,5 +304,50 @@ export function labelDialog(entries, { title = 'Etiket Bas', intro = '', onClose
     } catch (e) { fail(e); btn.disabled = false; }
   };
   setTimeout(() => { const f = $('[data-adet]', m.el); f?.focus(); f?.select(); }, 40);
+  return m;
+}
+
+/**
+ * Tek etiketlik bilgi fişi penceresi (servis kabul / teslim).
+ * make({ extra }) → renderLabel öğesi. extra: isteğe bağlı kutucuk, full: uzun formu normal yazıcıdan basar.
+ */
+export function infoLabelDialog(make, { title, extra = '', full } = {}) {
+  const m = modal({
+    title,
+    body: `<div class="stack">
+      <div class="lbl-list"><div class="lbl-row">
+        <canvas class="lbl-prev"></canvas>
+        <label class="field lbl-qty"><span>Adet</span><input class="input" type="number" min="1" max="20" data-adet value="1"></label>
+      </div></div>
+      ${extra ? `<label class="check"><input type="checkbox" data-extra> ${esc(extra)}</label>` : ''}
+    </div>`,
+    footer: `${full ? `<button class="btn" data-full title="İmzalı ve şartlı uzun form, normal yazıcı içindir">A5 form</button><div class="spacer"></div>` : ''}
+      <button class="btn" data-cancel>Vazgeç</button><button class="btn primary" data-print>${icon('print')} <span data-ptext></span></button>`,
+  });
+  const cfg = labelCfg();
+  const item = () => make({ extra: !!$('[data-extra]', m.el)?.checked });
+  const qty = () => Math.min(20, Math.max(1, parseInt($('[data-adet]', m.el).value, 10) || 1));
+  const upd = () => {
+    const r = renderLabel(item(), cfg);
+    const cv = $('canvas', m.el);
+    cv.width = r.width; cv.height = r.height;
+    cv.getContext('2d').drawImage(r.canvas, 0, 0);
+    $('[data-ptext]', m.el).textContent = `Yazdır (${qty()} etiket)`;
+  };
+  m.el.addEventListener('input', upd); upd();
+  $('[data-cancel]', m.el).onclick = m.close;
+  $('[data-full]', m.el)?.addEventListener('click', () => { m.close(); full(); });
+  const btn = $('[data-print]', m.el);
+  const go = async () => {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    try {
+      const n = await printLabels([{ item: item(), adet: qty() }], { cfg });
+      toast(`${n} etiket yazıcıya gönderildi`);
+      m.close();
+    } catch (e) { fail(e); btn.disabled = false; }
+  };
+  btn.onclick = go;
+  $('[data-adet]', m.el).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
   return m;
 }

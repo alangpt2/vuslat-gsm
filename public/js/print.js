@@ -1,4 +1,5 @@
 import { state, esc, money, num, fmtDate, saleNo, repairNo, METHOD } from './lib.js';
+import { infoLabelDialog } from './labels.js';
 
 const BASE_CSS = `
   * { box-sizing: border-box; }
@@ -89,7 +90,55 @@ export function printSale(sale) {
   `, saleNo(sale.id));
 }
 
+// ---------- Servis fişi: tek etiket (60x40) ----------
+const tl = (n) => `${num(n)} TL`;
+const deviceLine = (r) => [[r.brand, r.model].filter(Boolean).join(' '), r.color].filter(Boolean).join(' - ');
+const warrantyEnd = (r) => {
+  if (!(r.warranty_days > 0 && r.delivered_at)) return null;
+  const d = new Date(r.delivered_at.replace(' ', 'T'));
+  d.setDate(d.getDate() + r.warranty_days);
+  return d.toLocaleDateString('tr-TR');
+};
+const labelHead = (r) => ({ left: state.settings.shop_name || 'Vuslat GSM', right: repairNo(r.id) });
+
 export function printRepairIntake(r) {
+  infoLabelDialog(({ extra }) => ({
+    ...labelHead(r),
+    rows: [
+      ['Müşteri', r.customer_name],
+      ['Tel', r.customer_phone],
+      ['Cihaz', deviceLine(r)],
+      ['IMEI', r.imei],
+      ['Şikayet', r.complaint],
+      ['Hasar', r.pre_damage],
+      ['Alınan', r.accessories],
+      ['Şifre', extra ? r.passcode : ''],
+      ['Ücret', [r.estimated_price > 0 && tl(r.estimated_price), r.paid > 0 && `Kapora ${tl(r.paid)}`].filter(Boolean).join(' / ')],
+      ['Kabul', fmtDate(r.created_at)],
+      ['Söz verilen', r.promised_date ? fmtDate(r.promised_date, false) : ''],
+    ],
+  }), { title: 'Kabul Etiketi', extra: r.passcode ? 'Ekran şifresini de yaz (müşteriye verilecekse kapalı kalsın)' : '', full: () => printIntakeForm(r) });
+}
+
+export function printRepairDelivery(r) {
+  infoLabelDialog(() => ({
+    ...labelHead(r),
+    rows: [
+      ['Müşteri', r.customer_name],
+      ['Tel', r.customer_phone],
+      ['Cihaz', deviceLine(r)],
+      ['IMEI', r.imei],
+      ['İşlem', r.diagnosis || r.complaint],
+      ['Parça', (r.parts || []).map((p) => p.name + (p.qty > 1 ? ` x${num(p.qty)}` : '')).join(', ')],
+      ['Ücret', [tl(r.final_price || 0), r.credit > 0 && `Kalan ${tl(r.credit)}`].filter(Boolean).join(' / ')],
+      ['Teslim', fmtDate(r.delivered_at || '')],
+      ['Garanti', warrantyEnd(r) ? `${r.warranty_days} gün (${warrantyEnd(r)})` : ''],
+    ],
+  }), { title: 'Teslim Etiketi', full: () => printDeliveryForm(r) });
+}
+
+// ---------- Servis fişi: uzun form (normal yazıcı) ----------
+function printIntakeForm(r) {
   printHTML(`
     ${header()}
     <div class="title">TEKNİK SERVİS KABUL FORMU</div>
@@ -117,10 +166,8 @@ export function printRepairIntake(r) {
   `, repairNo(r.id));
 }
 
-export function printRepairDelivery(r) {
-  const until = r.warranty_days > 0 && r.delivered_at
-    ? (() => { const d = new Date(r.delivered_at.replace(' ', 'T')); d.setDate(d.getDate() + r.warranty_days); return d.toLocaleDateString('tr-TR'); })()
-    : null;
+function printDeliveryForm(r) {
+  const until = warrantyEnd(r);
   printHTML(`
     ${header()}
     <div class="title">SERVİS TESLİM FİŞİ</div>
